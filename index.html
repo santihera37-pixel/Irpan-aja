@@ -33,8 +33,11 @@ b.besar{display:block;font-size:1.4rem}
 </style>
 </head>
 <body>
-<main>
-<header><h1>Lapak Durian <span>ID</span><br><small>Jual beli terjadwal</small></h1><button id="reset">↺ Reset minggu</button></header>
+<main id="login"><section><h1>Lapak Durian <span>ID</span></h1><p><small>Masuk atau buat akun. Akun hanya tersimpan di HP ini.</small></p>
+<form id="akun"><input id="nm" placeholder="Nama pengguna" aria-label="Nama pengguna" autocomplete="username" required><input id="sandi" type="password" minlength="4" placeholder="Kata sandi (bukan PIN BCA)" aria-label="Kata sandi" required><button class="utama" value="masuk">Masuk</button><button value="daftar">Buat akun baru</button></form>
+<p id="pesan" role="alert"></p></section></main>
+<main id="app" hidden>
+<header><h1>Lapak Durian <span>ID</span><br><small>Jual beli terjadwal</small></h1><span><button id="reset">↺ Reset minggu</button> <button id="keluar">Keluar</button></span></header>
 <section><small class="g">🌤️ Pesan Lapak Hari Ini</small><p><i>"Rezeki yang dicatat rapi lebih mudah dijaga."</i></p>
 <small>Pilih jenis durian</small><div class="list" id="jenisList"></div></section>
 <section><div class="row"><h2>🎯 Capaian Jualan</h2><b class="g" id="persen"></b></div>
@@ -62,10 +65,11 @@ const rp=n=>"Rp"+Math.round(n).toLocaleString("id-ID");
 const iso=d=>d.toLocaleDateString("sv");
 const kini=new Date(), ini=(kini.getDay()+6)%7;
 const minggu=HARI.map((_,i)=>{const d=new Date(kini);d.setDate(kini.getDate()-ini+i);return iso(d)});
+let user="";try{user=sessionStorage.getItem("lapak-user")||""}catch(e){}
 let data=[],target=50;
-try{data=JSON.parse(localStorage.getItem("lapak-buah"))||[];target=+localStorage.getItem("lapak-target-buah")||50}catch(e){}
+try{data=JSON.parse(localStorage.getItem("lapak-buah-"+user))||[];target=+localStorage.getItem("lapak-target-buah-"+user)||50}catch(e){}
 let pilih=ini,durian=JENIS[0],berat=1;
-function simpan(){try{localStorage.setItem("lapak-buah",JSON.stringify(data));localStorage.setItem("lapak-target-buah",target)}catch(e){}}
+function simpan(){try{localStorage.setItem("lapak-buah-"+user,JSON.stringify(data));localStorage.setItem("lapak-target-buah-"+user,target)}catch(e){}}
 function tombol(html,aktif,aksi){const b=document.createElement("button");b.type="button";b.innerHTML=html;if(aktif)b.className="aktif";b.onclick=aksi;return b}
 function gambar(){
   $("jenisList").replaceChildren(...JENIS.map(j=>tombol(j,j===durian,()=>{durian=j;isiHarga((HARGA[j]||[""])[0]);gambar()})));
@@ -94,6 +98,21 @@ $("jenis").onchange=()=>isiHarga((HARGA[durian]||[""])[0]);
 $("target").onchange=e=>{target=+e.target.value>0?+e.target.value:50;simpan();gambar()};
 $("form").onsubmit=e=>{e.preventDefault();data.push({tgl:minggu[pilih],jenis:$("jenis").value,nama:durian,bayar:$("bayar").value,kg:+$("kg").value,harga:+$("harga").value});simpan();$("kg").value="";gambar()};
 isiHarga(HARGA[durian][0]);
+$("login").hidden=!!user;$("app").hidden=!user;
+$("keluar").onclick=()=>{sessionStorage.removeItem("lapak-user");location.reload()};
+$("akun").onsubmit=async e=>{e.preventDefault();
+  try{
+    const n=$("nm").value.trim().toLowerCase();if(!n)return;
+    const h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(n+":"+$("sandi").value)))).join(".");
+    const semua=JSON.parse(localStorage.getItem("lapak-akun"))||{};
+    if(e.submitter&&e.submitter.value==="daftar"){
+      if(Object.hasOwn(semua,n)){$("pesan").textContent="Nama itu sudah dipakai. Tekan Masuk.";return}
+      if(!Object.keys(semua).length){const lama=localStorage.getItem("lapak-buah");if(lama)localStorage.setItem("lapak-buah-"+n,lama)}
+      semua[n]=h;localStorage.setItem("lapak-akun",JSON.stringify(semua));
+    }else if(semua[n]!==h){$("pesan").textContent="Nama atau kata sandi salah. Belum punya akun? Tekan Buat akun baru.";return}
+    sessionStorage.setItem("lapak-user",n);location.reload();
+  }catch(err){$("pesan").textContent="Browser ini tidak bisa menyimpan akun. Coba di Chrome atau Safari biasa."}
+};
 let siap=false;
 $("reset").onclick=e=>{if(!siap){siap=true;e.target.textContent="Yakin reset?";return}data=data.filter(t=>!minggu.includes(t.tgl));siap=false;e.target.textContent="↺ Reset minggu";simpan();gambar()};
 gambar();
