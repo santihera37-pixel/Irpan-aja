@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lapak Durian ID</title>
+<meta name="claude:search" content="Buku kas mingguan jual beli durian lokal. Pengguna memilih jenis durian, mencatat transaksi per hari, melihat progres target penjualan dan pengeluaran lewat BCA, serta menghitung harga cepat. Tampilan gelap beraksen hijau.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:inherit}
+#hari{grid-template-columns:1fr}#hari small{display:inline;float:right}
+body{margin:0;background:#17130c;color:#f1f3f5;font:15px/1.45 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:14px}
+header,.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+section{background:#231d12;border:1px solid #453a22;border-radius:16px;padding:16px;margin:14px 0}
+h1,h2{margin:0;font-size:1.15rem}h2{margin-bottom:8px}
+.g,h1 span{color:#f2c230}
+small{color:#9aa1ad}
+button,input,select{font:inherit;color:#f1f3f5;background:#0f1115;border:1px solid #343945;border-radius:10px;padding:9px;min-width:0}
+button{cursor:pointer}
+:focus-visible{outline:2px solid #f2c230}
+.aktif{border-color:#f2c230;background:#3d3112}
+.utama{background:#f2c230;border-color:#f2c230;color:#17130c;font-weight:700}
+.list,form{display:grid;gap:8px}
+.list button{text-align:left}
+.dua{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dua button{text-align:left}
+.dua small,.list small{display:block}
+progress{width:100%;accent-color:#f2c230}
+b.besar{display:block;font-size:1.4rem}
+.item{border:1px solid #343945;border-radius:12px;padding:10px;margin-top:8px}
+#hasil{text-align:center;font-size:2.2rem;font-weight:800;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Lapak Durian <span>ID</span><br><small>Jual beli terjadwal</small></h1><button id="reset">↺ Reset minggu</button></header>
+<section><small class="g">🌤️ Pesan Lapak Hari Ini</small><p><i>"Rezeki yang dicatat rapi lebih mudah dijaga."</i></p>
+<small>Pilih jenis durian</small><div class="list" id="jenisList"></div></section>
+<section><div class="row"><h2>🎯 Capaian Jualan</h2><b class="g" id="persen"></b></div>
+<progress id="bar" max="100"></progress>
+<label><small>Target jual (buah)</small> <input type="number" id="target" min="1" style="width:90px"></label>
+<div class="dua" style="margin-top:8px"><div class="item"><small>Keluar via BCA</small><b class="besar" id="bca"></b></div><div class="item"><small>Pemasukan</small><b class="besar" id="masuk"></b></div></div></section>
+<h2>📒 Buku Harian Lapak</h2><div class="dua" id="hari"></div>
+<section><h2 id="judul"></h2>
+<form id="form">
+<div class="dua"><select id="jenis" aria-label="Jenis transaksi"><option value="jual">Jual</option><option value="beli">Beli</option></select><select id="bayar" aria-label="Pembayaran"><option>Transfer BCA</option><option>Tunai</option></select></div>
+<div class="dua"><input type="number" id="kg" min="1" step="1" placeholder="Jumlah (buah)" aria-label="Jumlah (buah)" required><input type="number" id="harga" min="1" placeholder="Harga per buah" aria-label="Harga per buah" required></div>
+<div class="row" id="hargaList" style="justify-content:flex-start;flex-wrap:wrap"></div>
+<button class="utama">+ Tambah Transaksi</button>
+</form><div id="daftar"></div></section>
+<section><h2>🧮 Kasir Kilat</h2><div id="hasil">Rp0</div>
+<div class="row" id="preset"></div>
+<p><input type="number" id="hk" min="0" placeholder="Harga per buah" aria-label="Harga per buah untuk hitung cepat" style="width:100%"></p></section>
+<small>Lapak Durian ID © 2026. Bukan aplikasi resmi BCA.</small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const HARI=["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"], JENIS=["Durian Lokal","Durian Matahari","Durian Bawor","Durian Kuning Mas"];
+const HARGA={"Durian Lokal":[35000,40000,50000],"Durian Matahari":[150000],"Durian Bawor":[150000],"Durian Kuning Mas":[40000]};
+const rp=n=>"Rp"+Math.round(n).toLocaleString("id-ID");
+const iso=d=>d.toLocaleDateString("sv");
+const kini=new Date(), ini=(kini.getDay()+6)%7;
+const minggu=HARI.map((_,i)=>{const d=new Date(kini);d.setDate(kini.getDate()-ini+i);return iso(d)});
+let data=[],target=50;
+try{data=JSON.parse(localStorage.getItem("lapak-buah"))||[];target=+localStorage.getItem("lapak-target-buah")||50}catch(e){}
+let pilih=ini,durian=JENIS[0],berat=1;
+function simpan(){try{localStorage.setItem("lapak-buah",JSON.stringify(data));localStorage.setItem("lapak-target-buah",target)}catch(e){}}
+function tombol(html,aktif,aksi){const b=document.createElement("button");b.type="button";b.innerHTML=html;if(aktif)b.className="aktif";b.onclick=aksi;return b}
+function gambar(){
+  $("jenisList").replaceChildren(...JENIS.map(j=>tombol(j,j===durian,()=>{durian=j;isiHarga((HARGA[j]||[""])[0]);gambar()})));
+  $("hargaList").replaceChildren(...(HARGA[durian]||[]).map(h=>tombol(rp(h),false,()=>isiHarga(h))));
+  const pekan=data.filter(t=>minggu.includes(t.tgl));
+  const jumlah=f=>pekan.filter(f).reduce((a,t)=>a+t.kg*t.harga,0);
+  const terjual=pekan.filter(t=>t.jenis==="jual").reduce((a,t)=>a+t.kg,0);
+  const p=Math.min(100,Math.round(terjual/target*100));
+  $("persen").textContent=p+"%";$("bar").value=p;$("target").value=target;
+  $("bca").textContent=rp(jumlah(t=>t.jenis==="beli"&&t.bayar==="Transfer BCA"));
+  $("masuk").textContent=rp(jumlah(t=>t.jenis==="jual"));
+  $("hari").replaceChildren(...HARI.map((h,i)=>tombol("<b>"+h+"</b><small>"+(i===ini?"Hari ini, ":"")+pekan.filter(t=>t.tgl===minggu[i]).length+" transaksi</small>",i===pilih,()=>{pilih=i;gambar()})));
+  $("judul").textContent=HARI[pilih]+": "+durian;
+  $("daftar").replaceChildren(...pekan.filter(t=>t.tgl===minggu[pilih]).map(t=>{
+    const el=document.createElement("div");el.className="item row";
+    const s=document.createElement("span");s.textContent=(t.jenis==="beli"?"Beli ":"Jual ")+t.nama+" "+t.kg+" buah, "+rp(t.kg*t.harga)+" ("+t.bayar+")";
+    let yakin=false;const b=tombol("🗑",false,()=>{if(!yakin){yakin=true;b.textContent="Hapus?";return}data.splice(data.indexOf(t),1);simpan();gambar()});
+    b.setAttribute("aria-label","Hapus");el.append(s,b);return el}));
+  $("preset").replaceChildren(...[1,2,3,5].map(k=>tombol(k+" buah",k===berat,()=>{berat=k;gambar()})));
+  hitung();
+}
+function hitung(){$("hasil").textContent=rp(berat*$("hk").value)}
+$("hk").oninput=hitung;
+function isiHarga(h){$("harga").value=$("jenis").value==="jual"?h:"";$("hk").value=h;hitung()}
+$("jenis").onchange=()=>isiHarga((HARGA[durian]||[""])[0]);
+$("target").onchange=e=>{target=+e.target.value>0?+e.target.value:50;simpan();gambar()};
+$("form").onsubmit=e=>{e.preventDefault();data.push({tgl:minggu[pilih],jenis:$("jenis").value,nama:durian,bayar:$("bayar").value,kg:+$("kg").value,harga:+$("harga").value});simpan();$("kg").value="";gambar()};
+isiHarga(HARGA[durian][0]);
+let siap=false;
+$("reset").onclick=e=>{if(!siap){siap=true;e.target.textContent="Yakin reset?";return}data=data.filter(t=>!minggu.includes(t.tgl));siap=false;e.target.textContent="↺ Reset minggu";simpan();gambar()};
+gambar();
+</script>
+</body>
+</html>
